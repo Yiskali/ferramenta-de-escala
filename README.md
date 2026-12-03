@@ -28,7 +28,7 @@ Não precisa instalar nada nem estar conectado à internet.
 - Mês sem DSR.
 - Dispensa (DISP) sem jornada ou em dia que não é feriado nem ponto facultativo.
 - Férias: cada parcela deve ter de 5 a 30 dias seguidos, e a CH registrada no período deve ser igual à CH contratual do período (na 12x36, aceita até 12h de diferença; no plantão de 24h, exata). FE pode ser lançado sozinho em qualquer dia.
-- Mesmo empregado com horários sobrepostos em duas escalas da unidade.
+- Mesmo empregado em mais de uma escala: horários sobrepostos, dias seguidos, semana sem descanso e DSR conferidos juntando as escalas, e CH escalada somada acima da CH contratual.
 - Disponibilidade Alcançável fora da conversão: horas convertidas acima de 50% da CH, DA diferente de 3 vezes a conversão, ou DA em dia com jornada.
 
 ## Quadro de horas

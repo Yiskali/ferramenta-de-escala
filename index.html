@@ -745,7 +745,7 @@ body.consulta #v-servidores input,body.consulta #v-servidores select,body.consul
           <li>No botão <strong>⋯</strong> ao lado da lista: <strong>Nova escala</strong>, <strong>Renomear</strong>, <strong>Duplicar</strong> (mesmos empregados e regimes, sem lançamentos), <strong>Escolher os empregados</strong> e <strong>Excluir</strong>.</li>
           <li>Na aba Administração, marque em <strong>Nesta escala</strong> quem entra na escala aberta. Abaixo do nome aparece em que outras escalas o empregado está. Empregado novo já entra na escala aberta.</li>
         </ol>
-        <p>O mesmo empregado pode estar em duas escalas. Se as jornadas dele se sobrepuserem no mesmo horário, inclusive em plantão que vira o dia, o sistema aponta a inconsistência <strong>horários sobrepostos</strong> nas duas escalas. Excluir um empregado do cadastro apaga os lançamentos dele em todas as escalas; para só tirá-lo de uma escala, desmarque <strong>Nesta escala</strong>.</p>
+        <p>O mesmo empregado pode estar em duas escalas. Se as jornadas dele se sobrepuserem no mesmo horário, inclusive em plantão que vira o dia, o sistema aponta a inconsistência <strong>horários sobrepostos</strong> nas duas escalas. Os dias seguidos de trabalho, a semana sem descanso e o DSR do mês também são conferidos juntando as escalas dele, e o sistema avisa quando a CH escalada somada passa da CH contratual. O asterisco no Saldo mostra, ao passar o mouse, a soma das escalas. Excluir um empregado do cadastro apaga os lançamentos dele em todas as escalas; para só tirá-lo de uma escala, desmarque <strong>Nesta escala</strong>.</p>
 
         <h4 class="aj-h3" id="feriados" tabindex="-1">Conferir feriados</h4>
         <ol>
@@ -1003,7 +1003,7 @@ body.consulta #v-servidores input,body.consulta #v-servidores select,body.consul
 <div class="modal" id="m-rest" role="dialog" aria-modal="true" aria-labelledby="m-rest-t"><div class="cx estreita" style="width:min(520px,100%)">
   <div class="tit"><h2 id="m-rest-t">Restaurar backup</h2><button class="btn ico" data-fecha aria-label="Fechar" data-ico="fechar"></button></div>
   <p id="m-rest-x"></p>
-  <ul class="dica" style="margin:8px 0 0 18px"><li><b>Substituir tudo</b>: os dados deste navegador são trocados pelos do backup.</li><li><b>Acrescentar</b>: as escalas do backup entram como escalas novas; empregados com a mesma matrícula não são duplicados e os feriados que faltam são incluídos.</li></ul>
+  <ul class="dica" style="margin:8px 0 0;padding-left:20px"><li><b>Substituir tudo</b>: os dados deste navegador são trocados pelos do backup.</li><li><b>Acrescentar</b>: as escalas do backup entram como escalas novas; empregados com a mesma matrícula não são duplicados e os feriados que faltam são incluídos.</li></ul>
   <div class="rod"><button class="btn" data-fecha>Cancelar</button><button class="btn" id="rest-add">Acrescentar</button><button class="btn pri" id="rest-sub">Substituir tudo</button></div>
 </div></div>
 <div class="modal" id="m-colar-fer" role="dialog" aria-modal="true" aria-labelledby="m-colar-fer-t"><div class="cx">
@@ -1611,8 +1611,40 @@ if (typeof module !== 'undefined') module.exports = Core;
     const a = S.ano, m = S.mes, pa = m === 1 ? a - 1 : a, pm = m === 1 ? 12 : m - 1;
     const ant = (S.escala[pa + '-' + C.pad(pm)] || {})[s.id] || {};
     const r = C.inconsistencias(s.nome, ant, cel, a, m, C.mapaFeriados(S.feriados), s, (y, mm) => (S.escala[y + '-' + C.pad(mm)] || {})[s.id] || {});
-    const cf = conflitos(s, a, m), itens = r.itens.concat(cf.out);
-    return { seq: r.seq, sa: r.saDias, disp: r.dispDias, da: new Set(r.daDias || []), fe: new Set(r.feDias || []), cf: new Set(cf.dias), itens, txt: itens.map(x => x.txt) };
+    const cf = conflitos(s, a, m), sm = somaEscalas(s, cel, a, m, pa, pm, r), itens = r.itens.concat(cf.out, sm.itens);
+    return { seq: r.seq, sa: r.saDias, disp: r.dispDias, da: new Set(r.daDias || []), fe: new Set(r.feDias || []), cf: new Set(cf.dias), soma: sm.dica, itens, txt: itens.map(x => x.txt) };
+  }
+  /* empregado em mais de uma escala: dias seguidos, semana sem descanso e DSR olham todas as escalas dele,
+     e a CH escalada somada não pode passar da CH contratual */
+  function celUnida(s, y, mm) {
+    const k = y + '-' + C.pad(mm), atual = escAberta(), out = Object.assign({}, (atual.escala[k] || {})[s.id] || {}), de = new Set();
+    S.escalas.forEach(E => {
+      if (E.id === atual.id || !E.membros.includes(s.id)) return; const o = (E.escala[k] || {})[s.id] || {};
+      Object.keys(o).forEach(d => { if (C.trabalhado(o[d]) && !C.trabalhado(out[d])) { out[d] = o[d]; de.add(E); } });
+    });
+    return { cel: out, de };
+  }
+  function somaEscalas(s, cel, a, m, pa, pm, r) {
+    const outras = S.escalas.filter(E => E.id !== S.escAtual && E.membros.includes(s.id)), res = { itens: [], dica: '' };
+    if (!outras.length) return res;
+    const F = C.mapaFeriados(S.feriados), lst = v => v.length > 1 ? v.slice(0, -1).join(', ') + ' e ' + v[v.length - 1] : v[0], f1 = v => String(Math.round(v * 10) / 10).replace('.', ',') + 'h';
+    const u = celUnida(s, a, m), ua = celUnida(s, pa, pm), de = [...new Set([...u.de, ...ua.de])];
+    if (de.length) {
+      const T = ['seq', 'semana', 'dsr'], r2 = C.inconsistencias(s.nome, ua.cel, u.cel, a, m, F, null), suf = ' (somando com a escala ' + lst(de.map(e => '"' + nomeEsc(e) + '"')) + ')';
+      r.itens = r.itens.filter(x => !T.includes(x.tipo)).concat(r2.itens.filter(x => T.includes(x.tipo)).map(x => Object.assign({}, x, { txt: x.txt + suf })));
+      r.seq = r2.seq;
+    }
+    const k = a + '-' + C.pad(m), partes = []; let tot = 0, contr = null;
+    [escAberta()].concat(outras).forEach(E => {
+      const c = E.id === S.escAtual ? cel : (E.escala[k] || {})[s.id];
+      if (!c || !Object.keys(c).some(d => c[d] && c[d].r)) return;
+      const q = C.quadro(s, c, a, m, F); tot += q.cons; contr = q.contr; partes.push('"' + nomeEsc(E) + '" ' + f1(q.cons));
+    });
+    if (partes.length > 1 && contr !== null) {
+      res.dica = 'Somando as escalas (' + partes.join(', ') + '): CH escalada ' + f1(tot) + ', saldo ' + (tot - contr > 0 ? '+' : '') + f1(tot - contr);
+      if (tot - contr > 0.5) res.itens.push({ tipo: 'soma', txt: (s.nome || '(sem nome)') + ': somando as escalas (' + partes.join(', ') + '), a CH escalada no mês é de ' + f1(tot) + ', acima da CH contratual de ' + f1(contr) + '.' });
+    }
+    return res;
   }
   let incLista = [];
   function infoDias() {
@@ -1681,7 +1713,7 @@ if (typeof module !== 'undefined') module.exports = Core;
       QD.forEach((d, i) => {
         const v = q[d[0]];
         const sd = d[0] === 'saldo';
-        t += '<td class="q' + QV.cls(i) + (sd ? clsSaldo(v) : '') + '" style="' + QV.css(i) + '">' + (sd ? fmtSaldo(v) : fmt(v)) + '</td>';
+        t += '<td class="q' + QV.cls(i) + (sd ? clsSaldo(v) : '') + '" style="' + QV.css(i) + '"' + (sd && al.soma ? ' title="' + h(al.soma) + '"' : '') + '>' + (sd ? fmtSaldo(v) + (al.soma ? '<sup aria-label="Ver soma das escalas">*</sup>' : '') : fmt(v)) + '</td>';
       });
       t += '</tr>';
     });
