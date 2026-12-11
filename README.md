@@ -33,6 +33,10 @@ Não precisa instalar nada nem estar conectado à internet.
 - Mesmo empregado em mais de uma escala: horários sobrepostos, dias seguidos, folgas da semana e DSR conferidos juntando as escalas, e CH escalada somada acima da CH contratual.
 - Disponibilidade Alcançável fora da conversão: horas convertidas acima de 50% da CH, DA diferente de 3 vezes a conversão, ou DA em dia com jornada.
 
+## Impressão
+
+A escala impressa segue a marca HU Brasil 2.0 (Manual de Uso da Marca, abr/2026): cabeçalho azul com o logo em branco (5,5 cm, o mínimo do manual), faixa nas cores da marca, quadro com cantos arredondados, um dia com sombra e outro sem, e cada código num quadradinho colorido. Abaixo do nome saem o cargo, a CH semanal, a matrícula e o registro no conselho. A CH mensal e o saldo não são impressos na escala. No fim da folha há a linha de assinatura do gestor. A fonte Montserrat vai embutida no arquivo e só é usada na impressão.
+
 ## Quadro de horas
 
 | Coluna | O que mostra |
