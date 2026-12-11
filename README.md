@@ -23,12 +23,14 @@ Não precisa instalar nada nem estar conectado à internet.
 ## O que o sistema confere
 
 - 7 ou mais dias seguidos de trabalho, contando o fim do mês anterior.
-- Semana inteira, de domingo a sábado, sem descanso.
+- Semana (de domingo a sábado) com menos de 2 folgas, a partir das semanas que começam em 16/12/2026 (EC 141/2026). Antes dessa data, semana inteira sem descanso.
 - Sobreaviso acima de 24 horas na semana.
 - Mês sem DSR.
 - Dispensa (DISP) sem jornada ou em dia que não é feriado nem ponto facultativo.
+- Dispensa (DISP) em ponto facultativo com plantão de 12h ou mais ou jornada noturna (em regra, não há dispensa).
+- Plantão de 24h para quem não é da categoria médica (só quando o cargo está preenchido).
 - Férias: cada parcela deve ter de 5 a 30 dias seguidos, e a CH registrada no período deve ser igual à CH contratual do período (na 12x36, aceita até 12h de diferença; no plantão de 24h, exata). FE pode ser lançado sozinho em qualquer dia.
-- Mesmo empregado em mais de uma escala: horários sobrepostos, dias seguidos, semana sem descanso e DSR conferidos juntando as escalas, e CH escalada somada acima da CH contratual.
+- Mesmo empregado em mais de uma escala: horários sobrepostos, dias seguidos, folgas da semana e DSR conferidos juntando as escalas, e CH escalada somada acima da CH contratual.
 - Disponibilidade Alcançável fora da conversão: horas convertidas acima de 50% da CH, DA diferente de 3 vezes a conversão, ou DA em dia com jornada.
 
 ## Quadro de horas

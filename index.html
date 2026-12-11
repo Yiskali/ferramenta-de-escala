@@ -811,10 +811,11 @@ body.consulta #v-servidores input,body.consulta #v-servidores select,body.consul
         <p>O botão <strong>Inconsistências</strong>, na barra da escala, lista o que está errado no mês, empregado por empregado. O número ao lado do botão indica a quantidade de inconsistências. O sistema verifica:</p>
         <ul>
           <li>7 ou mais dias seguidos de trabalho. O POP.DGP.042 prevê DSR após o 6º dia consecutivo. A contagem considera também o fim do mês anterior.</li>
-          <li>Semana sem nenhum dia de descanso: empregado escalado todos os dias de uma semana (domingo a sábado). A 1ª semana do mês inclui os dias finais do mês anterior.</li>
+          <li>Semana com menos de 2 folgas (domingo a sábado), a partir das semanas que começam em 16/12/2026 (EC 141/2026). Antes dessa data, semana sem nenhum dia de descanso. A 1ª semana do mês inclui os dias finais do mês anterior.</li>
           <li>Sem DSR no mês: nenhum domingo de folga precedido de sábado de folga. O POP.DGP.042 prevê ao menos um fim de semana não trabalhado por mês.</li>
           <li>Sobreaviso acima de 24h na semana (domingo a sábado).</li>
-          <li>Dispensa (DISP) sem jornada escalada ou em dia que não é feriado nem ponto facultativo.</li>
+          <li>Dispensa (DISP) sem jornada escalada ou em dia que não é feriado nem ponto facultativo. Também avisa a dispensa em ponto facultativo com plantão (12h ou mais) ou jornada noturna, em que, em regra, não há dispensa (POP.DGP.042, item 8.2.7).</li>
+          <li>Plantão de 24h para quem não é da categoria médica (POP.DGP.042, item 8.2.1, alínea g). Só é conferido quando o cargo está preenchido no cadastro.</li>
           <li>Disponibilidade Alcançável: CH convertida acima de 50% da CH contratual; DA na escala sem CH convertida no cadastro; DA escalada diferente de 3 vezes a conversão do mês, para mais ou para menos; escala presencial somada à DA (contada a 1/3) acima da CH contratual; DA em dia com jornada regular (POP.DGP.108, item 6.6).</li>
           <li>Férias: cada parcela (dias seguidos com FE, inclusive atravessando o mês) deve ter de 5 a 30 dias, e a CH registrada no período deve ser igual à CH contratual do período. Na escala 12x36 aceita-se diferença de até 12h; no plantão de 24h e nas demais escalas, a CH deve ser exata. FE pode ser lançado sozinho, em qualquer dia, ou junto com a jornada (ex.: <code>D12 FE</code>).</li>
         </ul>
@@ -1222,6 +1223,7 @@ const Core = (function () {
   function trabalhado(c) { if (!c || !c.r) return false; const p = partes(c.r); return !!J[p.base] && !ehFolga(p.base) && (!p.s1 || p.s1 === 'JE'); }
   const LIMITE_FERIAS_12X36 = 12;
   const LIMITE_SA = 24;
+  const INICIO_DUAS_FOLGAS = new Date(2026, 11, 16);   // EC 141/2026: 2 folgas por semana a partir de 16/12/2026
   const dm = (a, m, d) => { const t = new Date(a, m - 1, d); return pad(t.getDate()) + '/' + pad(t.getMonth() + 1); };
   /* Inconsistências de um empregado no mês. Semanas de domingo a sábado; a 1ª semana inclui o fim do mês anterior.
      Retorna { seq: dias a partir do 7º seguido, saDias: dias de SA em semana acima do limite, itens: [{tipo, txt}] } */
@@ -1248,7 +1250,13 @@ const Core = (function () {
       const ds = []; for (let d = ini2; d < ini2 + 7 && d <= n; d++) ds.push(d);
       const c = d => d >= 1 ? cel[d] : ant[np + d];
       const rot = 'Semana ' + sem + ' (' + dm(a, m, ds[0]) + ' a ' + dm(a, m, ds[ds.length - 1]) + ')';
-      if (ds.length === 7 && ds.every(d => trabalhado(c(d)))) itens.push({ tipo: 'semana', txt: rot + ': ' + quem + ' foi escalado(a) todos os dias da semana, sem nenhum dia de descanso.' });
+      if (ds.length === 7) {
+        const folgas = ds.filter(d => !trabalhado(c(d))).length;
+        // semanas que começam a partir de 16/12/2026: ao menos 2 dias sem trabalho; antes, ao menos 1
+        if (new Date(a, m - 1, ds[0]) >= INICIO_DUAS_FOLGAS) {
+          if (folgas < 2) itens.push({ tipo: 'semana', txt: rot + ': ' + quem + (folgas ? ' tem só 1 folga na semana.' : ' foi escalado(a) todos os dias da semana, sem nenhuma folga.') + ' Desde 16/12/2026 são 2 folgas por semana (EC 141/2026).' });
+        } else if (!folgas) itens.push({ tipo: 'semana', txt: rot + ': ' + quem + ' foi escalado(a) todos os dias da semana, sem nenhum dia de descanso.' });
+      }
       let h = 0; ds.forEach(d => { const x = (c(d) || {}).x; if (x && X[x] && X[x].t === 'SA') h += X[x].ch; });
       if (h > LIMITE_SA) {
         ds.forEach(d => { const x = (c(d) || {}).x; if (d >= 1 && x && X[x] && X[x].t === 'SA') saDias.add(d); });
@@ -1256,15 +1264,24 @@ const Core = (function () {
       }
     }
     // dispensa (DISP): só com jornada e só em feriado ou ponto facultativo
-    const semJ = [], diaComum = [], dispDias = new Set();
+    const semJ = [], diaComum = [], pfPlantao = [], dispDias = new Set();
+    const plantaoOuNoturna = b => { const j = J[b]; return !!j && (j.ch >= 12 || /^N/.test(b) || (!!j.ini && !!j.fim && j.fim <= j.ini)); };
     for (let d = 1; d <= n; d++) {
       const p = partes((cel[d] || {}).r);
       if (p.base === 'DISP') { semJ.push(dm(a, m, d)); dispDias.add(d); }
       else if (p.s1 === 'DISP' && mf && !ehFeriado(mf, iso(a, m, d)) && !ehPF(mf, iso(a, m, d))) { diaComum.push(dm(a, m, d)); dispDias.add(d); }
+      else if (p.s1 === 'DISP' && mf && ehPF(mf, iso(a, m, d)) && !ehFeriado(mf, iso(a, m, d)) && plantaoOuNoturna(p.base)) pfPlantao.push(dm(a, m, d));
     }
     const lista = v => v.length > 1 ? 'nos dias ' + v.slice(0, -1).join(', ') + ' e ' + v[v.length - 1] : 'no dia ' + v[0];
     if (semJ.length) itens.push({ tipo: 'disp', txt: quem + ' tem dispensa (DISP) sem jornada escalada ' + lista(semJ) + '. Lance a jornada junto (ex.: MT22-DISP).' });
     if (diaComum.length) itens.push({ tipo: 'disp', txt: quem + ' tem dispensa (DISP) ' + lista(diaComum) + ', que não é feriado nem ponto facultativo.' });
+    if (pfPlantao.length) itens.push({ tipo: 'disp-pf', txt: quem + ' tem dispensa (DISP) no ponto facultativo ' + lista(pfPlantao) + ' com plantão ou jornada noturna. Em regra não há dispensa nessas jornadas: confirme se o expediente do setor foi suspenso (POP.DGP.042, item 8.2.7).' });
+    // plantão de 24h só para a categoria médica (POP.DGP.042, item 8.2.1, alínea g); cargo vazio não é conferido
+    if (serv && String(serv.cargo || '').trim() && !/\bmedic/.test(String(serv.cargo).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase())) {
+      const p24 = [];
+      for (let d = 1; d <= n; d++) { const c = cel[d]; if (trabalhado(c)) { const b = partes(c.r).base; if (J[b] && J[b].ch >= 24) p24.push(d); } }
+      if (p24.length) itens.push({ tipo: 'p24', dias: p24, txt: quem + ' tem plantão de 24h ' + lista(p24.map(d => dm(a, m, d))) + ', mas o cargo no cadastro é ' + String(serv.cargo).trim() + '. O plantão de 24h é só para a categoria médica (POP.DGP.042, item 8.2.1, alínea g).' });
+    }
     // DSR no mês: ao menos um domingo de folga precedido de sábado de folga
     if (Object.keys(cel).some(d => cel[d] && (cel[d].r || cel[d].x))) {
       let ok = false;
