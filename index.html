@@ -1316,6 +1316,11 @@ const Core = (function () {
         let ini = [a, m, d], fim2 = [a, m, d], k = 0;
         while (k < 62) { const q = desl(...ini, -1); if (!ehFE(...q)) break; ini = q; k++; }
         k = 0; while (k < 62) { const q = desl(...fim2, 1); if (!ehFE(...q)) break; fim2 = q; k++; }
+        // parcela que encosta num mês sem escala lançada (ex.: dezembro não feito, ou o mês seguinte ainda não montado):
+        // não dá para saber o tamanho real nem a CH do período, então não confere essa parcela
+        const temMes = (y, mm) => Object.values(cels(y, mm)).some(c => c && c.r);
+        const antes = desl(...ini, -1), depois = desl(...fim2, 1);
+        const cortada = (antes[2] !== ini[2] - 1 && !temMes(antes[0], antes[1])) || (depois[2] === 1 && !temMes(depois[0], depois[1]));
         let cur = ini.slice(), dias = 0, reg = 0, con = 0; const doMes = [];
         while (true) {
           const [y, mm, dd] = cur, c = cels(y, mm)[dd] || {};
@@ -1327,9 +1332,9 @@ const Core = (function () {
           cur = desl(y, mm, dd, 1); if (dias > 70) break;
         }
         const per = dm(...ini) + ' a ' + dm(...fim2);
-        if (dias < 5 || dias > 30) itens.push({ tipo: 'ferias', dias: doMes, txt: quem + ' tem uma parcela de férias de ' + dias + ' dia' + (dias > 1 ? 's' : '') + ' (' + per + '). Cada parcela deve ter de 5 a 30 dias seguidos.' });
+        if (!cortada && (dias < 5 || dias > 30)) itens.push({ tipo: 'ferias', dias: doMes, txt: quem + ' tem uma parcela de férias de ' + dias + ' dia' + (dias > 1 ? 's' : '') + ' (' + per + '). Cada parcela deve ter de 5 a 30 dias seguidos.' });
         con = Math.round(con * 100) / 100; reg = Math.round(reg * 100) / 100;
-        if (Math.abs(reg - con) > lim + 0.01) itens.push({ tipo: 'ferias', dias: doMes, txt: quem + ' tem férias de ' + per + ' (' + dias + ' dias): a escala registra ' + fmtH(reg) + ' no período, mas a CH contratual do período é ' + fmtH(con) + '. ' + (tipo === '12x36' ? 'Na escala 12x36, a diferença pode ser de até ' + LIMITE_FERIAS_12X36 + 'h.' : 'A CH registrada nas férias deve ser igual à CH contratual do período' + (tipo === '24h' ? ', sem margem no plantão de 24h.' : '.')) });
+        if (!cortada && Math.abs(reg - con) > lim + 0.01) itens.push({ tipo: 'ferias', dias: doMes, txt: quem + ' tem férias de ' + per + ' (' + dias + ' dias): a escala registra ' + fmtH(reg) + ' no período, mas a CH contratual do período é ' + fmtH(con) + '. ' + (tipo === '12x36' ? 'Na escala 12x36, a diferença pode ser de até ' + LIMITE_FERIAS_12X36 + 'h.' : 'A CH registrada nas férias deve ser igual à CH contratual do período' + (tipo === '24h' ? ', sem margem no plantão de 24h.' : '.')) });
       }
       itens.filter(it => it.tipo === 'ferias').forEach(it => (it.dias || []).forEach(x => feDias.push(x)));
     }
