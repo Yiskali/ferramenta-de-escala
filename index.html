@@ -1316,11 +1316,11 @@ const Core = (function () {
         let ini = [a, m, d], fim2 = [a, m, d], k = 0;
         while (k < 62) { const q = desl(...ini, -1); if (!ehFE(...q)) break; ini = q; k++; }
         k = 0; while (k < 62) { const q = desl(...fim2, 1); if (!ehFE(...q)) break; fim2 = q; k++; }
-        // parcela que encosta num mês sem escala lançada (ex.: dezembro não feito, ou o mês seguinte ainda não montado):
-        // não dá para saber o tamanho real nem a CH do período, então não confere essa parcela
+        // parcela que começa no dia 1 com o mês anterior sem escala lançada (ex.: dezembro não feito): não dá para saber
+        // o tamanho real nem a CH do período, então não confere. O mês seguinte o gestor precisa lançar: continua conferido
         const temMes = (y, mm) => Object.values(cels(y, mm)).some(c => c && c.r);
-        const antes = desl(...ini, -1), depois = desl(...fim2, 1);
-        const cortada = (antes[2] !== ini[2] - 1 && !temMes(antes[0], antes[1])) || (depois[2] === 1 && !temMes(depois[0], depois[1]));
+        const antes = desl(...ini, -1);
+        const cortada = ini[2] === 1 && !temMes(antes[0], antes[1]);
         let cur = ini.slice(), dias = 0, reg = 0, con = 0; const doMes = [];
         while (true) {
           const [y, mm, dd] = cur, c = cels(y, mm)[dd] || {};
